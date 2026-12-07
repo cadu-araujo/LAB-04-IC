@@ -11,7 +11,6 @@ jobs:
         run: npm install
       - name: Lint
         id : lint-step
-        #continue-on-error: true
         run: npm run lint
       - name: check-lint
         if: failure() && steps.lint-step.outcome == 'failure'
@@ -34,39 +33,26 @@ jobs:
         with:
           context: ./
           push: true
-          dockerfile: ./Dockerfile   # Specify the path to your Dockerfile here
-          tags: moisesgc/webacademy:latest
+          dockerfile: ./Dockerfile
+          # CORREÇÃO: Usar o secret do usuário do DockerHub na tag
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/webacademy:latest
   deploy:
     needs: lint
     name: Setup Gcloud Account
     runs-on: ubuntu-latest
     environment: wagcp_deploy
     env:
-      IMAGE_NAME: gcr.io/${{ secrets.GCP_PROJECT_ID }}/webacademy:latest
+      # CORREÇÃO: A imagem agora aponta para o DockerHub com o seu usuário
+      IMAGE_NAME: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/webacademy:latest
     steps:
-      # Git checkout
       - name: Checkout
         uses: actions/checkout@v3
-
-      # Login to GCP
       - name: LoginCCP
         uses: google-github-actions/setup-gcloud@v0
         with:
           service_account_key: ${{ secrets.GCP_CREDENTIALS }}
           project_id: ${{ secrets.GCP_PROJECT_ID }}
-
-      # gcloud configure docker
-      - name: Configure Docker
-        run: gcloud auth configure-docker --quiet
-
-      # build image
-      - name: Build Docker image
-        run: docker build -t $IMAGE_NAME .
-
-      # push image to registry
-      - name: Push Docker image
-        run: docker push $IMAGE_NAME
-
-      # deploy image
+      # CORREÇÃO: O passo "Build Docker image" foi removido.
+      # O deploy usará a imagem já enviada ao DockerHub.
       - name: Deploy Docker image
         run: gcloud run deploy wacicd --image $IMAGE_NAME --region us-west1 --memory 128Mi --min-instances 0 --max-instances 1 --platform managed --port 8080 --allow-unauthenticated
